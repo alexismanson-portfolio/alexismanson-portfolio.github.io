@@ -17,6 +17,13 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<script>
+  // Son : retient le tout premier clic, même fait avant la fin du chargement (le navigateur n'autorise le son qu'après un clic ou une touche)
+  ['pointerdown', 'keydown', 'click'].forEach(t => addEventListener(t, () => {
+    if (window.sonAC) return;
+    try { window.sonAC = new (window.AudioContext || window.webkitAudioContext)(); window.sonAC.resume().catch(() => {}); } catch (e) {}
+  }, { capture: true, passive: true }));
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&display=swap" rel="stylesheet">
@@ -35,6 +42,7 @@
     transition: opacity .5s ease .2s;
   }
   .desktop.in { opacity: 1; }
+  .desktop:not(.in) { opacity: 0 !important; transition: none; }   /* jamais visible avant la fin de l'intro, même pendant le chargement */
   .desktop .wall {
     position: absolute; inset: 0; overflow: hidden;
     /* dégradé bâti sur le bleu des dossiers (--ref) : nuit en haut → bleu dossier → bleu plus clair en bas, avec deux halos doux */
@@ -820,7 +828,26 @@
     </defs>
   </svg>
 
-<main class="desktop" id="desktop" aria-label="Bureau">
+<div class="boot" id="boot" role="presentation">
+
+  <div class="glow" id="glow"></div>
+  <div class="stage">
+    <div class="logo" id="logo" role="img" aria-label="ALX designer">
+      <svg class="ch ch-r" viewBox="0 0 413 270"><use href="#alx"/></svg>
+      <svg class="ch ch-c" viewBox="0 0 413 270"><use href="#alx"/></svg>
+      <svg class="main" viewBox="0 0 413 270"><use href="#alx"/></svg>
+      <div id="bars"></div>
+    </div>
+    <div class="loader" id="loader" role="progressbar" aria-label="Chargement"><i id="fill"></i></div>
+  </div>
+
+  <div id="bgbars" aria-hidden="true"></div>
+  <div class="noise"></div>
+  <div class="scan"></div>
+  <div class="vignette"></div>
+</div>
+
+<main class="desktop" id="desktop" aria-label="Bureau" inert>
   <div class="wall">
     <div class="desk-grain" aria-hidden="true"></div>
     <div class="desk-rule" aria-hidden="true"></div>
@@ -995,28 +1022,10 @@
 </main>
 <canvas class="trail" id="trail" aria-hidden="true"></canvas>
 
-<div class="boot" id="boot" role="presentation">
-
-  <div class="glow" id="glow"></div>
-  <div class="stage">
-    <div class="logo" id="logo" role="img" aria-label="ALX designer">
-      <svg class="ch ch-r" viewBox="0 0 413 270"><use href="#alx"/></svg>
-      <svg class="ch ch-c" viewBox="0 0 413 270"><use href="#alx"/></svg>
-      <svg class="main" viewBox="0 0 413 270"><use href="#alx"/></svg>
-      <div id="bars"></div>
-    </div>
-    <div class="loader" id="loader" role="progressbar" aria-label="Chargement"><i id="fill"></i></div>
-  </div>
-
-  <div id="bgbars" aria-hidden="true"></div>
-  <div class="noise"></div>
-  <div class="scan"></div>
-  <div class="vignette"></div>
-</div>
-
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  const voile = $('boot').cloneNode(true);             // copie vierge de l'écran d'intro (voir couvre)
   const boot = $('boot'), desk = $('desktop'), logo = $('logo'), loader = $('loader'), glow = $('glow'), fill = $('fill');
   const main = logo.querySelector('.main');
   const chR = logo.querySelector('.ch-r');
@@ -1345,7 +1354,7 @@
     calm();
     cv.style.transition = 'opacity .3s'; cv.style.opacity = 0;
     boot.classList.add('out');
-    desk.classList.add('in');
+    desk.inert = false; desk.classList.add('in');      // le bureau ne répond ni à la souris ni au clavier avant cet instant
     setTimeout(() => desk.classList.add('ready'), 450);
     setTimeout(() => window.notif && window.notif.start(), 1700);   // notification sur le dossier Graphisme
     await wait(1050);
@@ -2458,11 +2467,20 @@
   const deskName = document.querySelector('.desk-name'), deskAlx = document.querySelector('.desk-logo'), deskPower = document.querySelector('.desk-power');
   function goDesk(e) { if (tel.matches) return replayIntro(e); if (mOpen) closeMotion(false); }   // téléphone : même effet que le power
   let closeAt = null;                                             // dernier clic sur la croix de Motion (même endroit que le power)
+  // Rechargement : l'ancien bureau resterait affiché jusqu'à l'arrivée de la nouvelle page → on le recouvre avec l'écran de l'intro
+  function couvre() {
+    if (document.querySelector('.boot')) return;
+    document.body.appendChild(voile); desk.style.visibility = 'hidden';
+    setTimeout(decouvre, 6000);                                   // sécurité si le rechargement n'a pas lieu
+  }
+  function decouvre() { voile.remove(); desk.style.visibility = ''; }
+  addEventListener('pageshow', e => { if (e.persisted) decouvre(); });
+  if (window.navigation && navigation.addEventListener) navigation.addEventListener('navigate', e => { if (e.navigationType === 'reload') couvre(); });
   function replayIntro(e) {                                       // bouton power : relance directe de l'intro (logo + chargement)
     // double-clic sur la croix : le 2e clic tombe sur le power revenu dessous → on l'ignore (clic au même endroit, < 2 s)
     if (e && e.clientX != null && closeAt && performance.now() - closeAt.t < 2000 && Math.hypot(e.clientX - closeAt.x, e.clientY - closeAt.y) < 10) return;
     history.replaceState(null, '', location.pathname + location.search);   // adresse propre, sans navigation en attente
-    location.reload();
+    couvre(); setTimeout(() => location.reload(), 40);          // le temps d'afficher l'écran bleu
   }
   [[deskName, goDesk], [deskPower, replayIntro]].forEach(([el, fn]) => {
     if (!el) return;
@@ -2577,7 +2595,7 @@
     // est mis en attente et joué dès la première interaction (si la notif est encore là) → toutes sonnent pareil.
     let ac = null, pending = false, depuis = 0;
     const play = () => {
-      const t0 = ac.currentTime + .02, out = ac.createGain(); out.gain.value = tel.matches ? .6 : .22; out.connect(ac.destination);
+      const t0 = ac.currentTime + .02, out = ac.createGain(); out.gain.value = tel.matches ? .6 : .5; out.connect(ac.destination);
       [[880, 0], [1318.5, .11]].forEach(([f, d]) => {
         const o = ac.createOscillator(), g = ac.createGain();
         o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(out);
@@ -2587,10 +2605,17 @@
     };
     const flush = () => { if (tel.matches && performance.now() - depuis > 400) pending = false;   // téléphone : sonne à l'apparition ou pas du tout, jamais en retard sur un toucher
       if (pending && ac && ac.state === 'running') { pending = false; play(); } };
+    // Ordi : un son inaudible garde la sortie audio éveillée jusqu'au carillon (casque Bluetooth, carte son en veille : le début serait avalé)
+    let veille = null;
+    const eveil = () => {
+      if (tel.matches || veille || started) return;
+      veille = ac.createOscillator(); const g = ac.createGain(); g.gain.value = .0001; veille.frequency.value = 30;
+      veille.connect(g); g.connect(ac.destination); veille.start(); veille.stop(ac.currentTime + 12);
+    };
     const unlock = () => {
       try {
-        ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-        if (ac.state === 'running') return;
+        ac = ac || window.sonAC || (window.sonAC = new (window.AudioContext || window.webkitAudioContext)());
+        eveil(); if (ac.state === 'running') return;
         const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0);   // déblocage Safari / iOS
         ac.resume().then(flush, () => {});
       } catch (e) {}
@@ -2598,7 +2623,7 @@
     ['pointerdown', 'keydown', 'touchstart', 'click'].forEach(t => addEventListener(t, unlock, { capture: true, passive: true }));
     ['touchend', 'pointerup'].forEach(t => addEventListener(t, () => { if (tel.matches) unlock(); }, { capture: true, passive: true }));   // téléphone : le son n'est autorisé qu'au lever du doigt
     const ding = () => {
-      try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+      try { ac = ac || window.sonAC || (window.sonAC = new (window.AudioContext || window.webkitAudioContext)()); } catch (e) { return; }
       if (ac.state === 'running') return play();
       pending = true; depuis = performance.now(); ac.resume().then(flush, () => {});   // réussit si une interaction a déjà eu lieu ; sinon on attend la première
     };
