@@ -3277,6 +3277,28 @@
 })();
 
 </script>
-<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "76b838b3f3c84c46bcea71ba0aadd6d2"}'></script><!-- End Cloudflare Web Analytics -->
+<!-- Cloudflare Web Analytics : sans cookies. Les appareils d'Alexis ne sont pas comptés : ouvrir une fois ?moi=oui (et ?moi=non pour être compté de nouveau) -->
+<script>
+(function () {
+  const q = new URLSearchParams(location.search).get('moi');
+  let moi = false;
+  try {
+    if (q === 'oui') localStorage.setItem('alx-moi', '1');
+    if (q === 'non') localStorage.removeItem('alx-moi');
+    moi = localStorage.getItem('alx-moi') === '1';
+  } catch (e) {}
+  if (q === 'oui' || q === 'non') {
+    const d = document.createElement('div');
+    d.textContent = moi ? 'Cet appareil n’est plus compté dans les visites.' : 'Cet appareil est compté dans les visites.';
+    d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:90vw;padding:12px 18px;border-radius:12px;background:#fff;color:#082b8c;font:600 15px/1.3 "Segoe UI Web",sans-serif;text-align:center;pointer-events:none';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 8000);
+  }
+  if (moi || !/(^|\.)alexis-manson\.fr$/.test(location.hostname)) return;
+  const s = document.createElement('script');
+  s.type = 'module'; s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  s.setAttribute('data-cf-beacon', '{"token": "76b838b3f3c84c46bcea71ba0aadd6d2"}');
+  document.body.appendChild(s);
+})();
+</script>
 </body>
 </html>
