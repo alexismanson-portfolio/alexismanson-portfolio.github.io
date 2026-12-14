@@ -2575,7 +2575,7 @@
     // Son de notification (synthétisé, pas de fichier) : petit carillon à deux notes, joué pour les notifs importantes
     // Le navigateur bloque le son tant que le visiteur n'a ni cliqué ni tapé : si une notif arrive avant, son carillon
     // est mis en attente et joué dès la première interaction (si la notif est encore là) → toutes sonnent pareil.
-    let ac = null, pending = false, depuis = 0, retenue = false;
+    let ac = null, pending = false, depuis = 0;
     const play = () => {
       const t0 = ac.currentTime + .02, out = ac.createGain(); out.gain.value = tel.matches ? .6 : .22; out.connect(ac.destination);
       [[880, 0], [1318.5, .11]].forEach(([f, d]) => {
@@ -2613,18 +2613,9 @@
     const refresh = () => {                                     // notif importante sur le premier élément non consulté
       clearTimeout(rt); if (!started) return;
       const target = order().find(el => !seen.has(el));
-      if (tel.matches && target && !target.querySelector(':scope > .notif.on.imp')) {   // téléphone : tant que le son est bloqué, la notif attend le premier toucher pour apparaître AVEC son bruit
-        try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
-        if (ac && ac.state !== 'running') {
-          retenue = true;
-          const libere = () => { if (!retenue || ac.state !== 'running') return; retenue = false; clearTimeout(rt); rt = setTimeout(refresh, 450); };   // délai : si ce toucher ouvre une fenêtre, rien ne sonne
-          ac.onstatechange = libere; ac.resume().then(libere, () => {}); return;
-        }
-      }
-      retenue = false;
       order().forEach(el => { if (el === target) show(el, true); else if (el.querySelector(':scope > .notif.imp')) hide(el); });
     };
-    const opened = el => { seen.add(el); retenue = false; clearTimeout(rt); if (el.querySelector(':scope > .notif.imp')) hide(el); };
+    const opened = el => { seen.add(el); clearTimeout(rt); if (el.querySelector(':scope > .notif.imp')) hide(el); };
     const closed = () => { clearTimeout(rt); rt = setTimeout(refresh, 600); };
     const hide = el => {
       if (el.querySelector(':scope > .notif.imp')) pending = false;   // notif retirée avant d'avoir pu sonner : on n'y revient pas
